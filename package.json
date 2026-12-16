@@ -1,0 +1,44 @@
+{
+  "name": "@claricle/qr",
+  "version": "0.1.0",
+  "description": "QR code (ISO/IEC 18004) encoder for TypeScript — wasm-bindgen bindings to qr-core",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/",
+    "vendor/qr-wasm/"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p tsconfig.test.json && node --test dist-test/test/*.test.js",
+    "refresh-wasm": "bash scripts/refresh-wasm.sh",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "BSD-2-Clause",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/claricle/qr-ts.git"
+  },
+  "keywords": [
+    "qr",
+    "qrcode",
+    "iso-18004",
+    "wasm",
+    "rust"
+  ],
+  "private": false,
+  "devDependencies": {
+    "@types/node": "^26.6.3",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,7 @@
+target/
+pkg/
+dist/
+dist-test/
+node_modules/
+*.tgz
+.DS_Store

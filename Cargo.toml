@@ -1,0 +1,23 @@
+[package]
+name = "qr-wasm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Ribose Inc. <open.source@ribose.com>"]
+license = "BSD-2-Clause"
+repository = "https://github.com/claricle/qr-ts"
+description = "wasm-bindgen bindings for qr-core (QR Code, ISO/IEC 18004)"
+
+[lib]
+name = "qr"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+qr-core = { git = "https://github.com/claricle/qr-rs", rev = "27784a0aa984eccf21725efa6f771bc40721c857" }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

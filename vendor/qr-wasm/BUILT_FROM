@@ -1,0 +1,2 @@
+27784a0aa984eccf21725efa6f771bc40721c857
+built with: wasm-pack build --release --target=nodejs (qr-core git rev 27784a0aa984eccf21725efa6f771bc40721c857)

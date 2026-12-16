@@ -1,0 +1,4 @@
+# Fetch git dependencies through the git CLI so the machine's git URL
+# rewrites and SSH credentials are honored (cargo's libgit2 fetch is not).
+[net]
+git-fetch-with-cli = true
