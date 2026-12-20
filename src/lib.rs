@@ -7,9 +7,10 @@
 
 use js_sys::Array;
 use qr_core::{
-    decode, encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
-    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions,
-    ModuleShape, PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
+    decode, encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
+    encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
+    DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions, ModuleShape, PngOptions,
+    QrMatrix, RmqrOptions, RmqrSize, Segment as CoreSegment, SvgOptions, SymbolKind,
 };
 use wasm_bindgen::prelude::*;
 
@@ -230,6 +231,86 @@ pub fn make_structured(
         .map_err(|error| js_error(&error))
 }
 
+/// Encode an explicit list of [`Segment`] objects as a QR Code symbol.
+///
+/// No automatic mode selection takes place: each segment is encoded in its
+/// own mode. The options are as for [`make`].
+#[wasm_bindgen(js_name = "makeSegments")]
+pub fn make_segments(
+    segments: Vec<Segment>,
+    error_level: Option<String>,
+    version: Option<u8>,
+    mask: Option<u8>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+) -> Result<QrSymbol, JsError> {
+    let options = EncodeOptions {
+        ec_level: parse_ec_level(error_level)?.unwrap_or(EcLevel::M),
+        version,
+        mask,
+        eci,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment)
+        .collect();
+    encode_segments(&segments, &options)
+        .map(|inner| QrSymbol { inner })
+        .map_err(|error| js_error(&error))
+}
+
+/// Encode an explicit list of [`Segment`] objects as a Micro QR Code symbol
+/// (M1–M4). The options are as for [`make_micro`].
+#[wasm_bindgen(js_name = "makeMicroSegments")]
+pub fn make_micro_segments(
+    segments: Vec<Segment>,
+    error_level: Option<String>,
+    version: Option<u8>,
+    mask: Option<u8>,
+) -> Result<QrSymbol, JsError> {
+    let options = MicroOptions {
+        ec_level: parse_ec_level(error_level)?,
+        version,
+        mask,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment)
+        .collect();
+    encode_micro_segments(&segments, &options)
+        .map(|inner| QrSymbol { inner })
+        .map_err(|error| js_error(&error))
+}
+
+/// Encode an explicit list of [`Segment`] objects as an rMQR symbol. The
+/// size is given as a name or as `size_height`/`size_width`, as for
+/// [`make_rmqr`]; the other options are as for [`make_rmqr`].
+#[wasm_bindgen(js_name = "makeRmqrSegments")]
+pub fn make_rmqr_segments(
+    segments: Vec<Segment>,
+    error_level: Option<String>,
+    size_name: Option<String>,
+    size_height: Option<u32>,
+    size_width: Option<u32>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+) -> Result<QrSymbol, JsError> {
+    let options = RmqrOptions {
+        ec_level: parse_ec_level(error_level)?.unwrap_or(EcLevel::M),
+        size: parse_rmqr_size(size_name, size_height, size_width)?,
+        eci,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    let segments: Vec<CoreSegment> = segments
+        .into_iter()
+        .map(|segment| segment.segment)
+        .collect();
+    encode_rmqr_segments(&segments, &options)
+        .map(|inner| QrSymbol { inner })
+        .map_err(|error| js_error(&error))
+}
+
 #[wasm_bindgen]
 impl QrSymbol {
     /// Symbol family: `"qr"`, `"micro-qr"` or `"rmqr"`.
@@ -402,24 +483,73 @@ impl StructuredAppend {
     }
 }
 
-/// One decoded data segment.
+/// A data segment: the typed input for [`make_segments`],
+/// [`make_micro_segments`] and [`make_rmqr_segments`], and the element type
+/// of [`Decoded::segments`].
 #[wasm_bindgen]
 #[derive(Clone)]
 pub struct Segment {
-    segment: DecodedSegment,
+    segment: CoreSegment,
+}
+
+fn core_segment(segment: &DecodedSegment) -> CoreSegment {
+    match segment {
+        DecodedSegment::Numeric(text) => CoreSegment::Numeric(text.clone()),
+        DecodedSegment::Alphanumeric(text) => CoreSegment::Alphanumeric(text.clone()),
+        DecodedSegment::Byte(bytes) => CoreSegment::Byte(bytes.clone()),
+        DecodedSegment::Kanji(bytes) => CoreSegment::Kanji(bytes.clone()),
+        DecodedSegment::Hanzi(bytes) => CoreSegment::Hanzi(bytes.clone()),
+    }
 }
 
 #[wasm_bindgen]
 impl Segment {
+    /// `Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+    pub fn numeric(text: &str) -> Segment {
+        Segment {
+            segment: CoreSegment::Numeric(text.to_string()),
+        }
+    }
+
+    /// `Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+    pub fn alphanumeric(text: &str) -> Segment {
+        Segment {
+            segment: CoreSegment::Alphanumeric(text.to_string()),
+        }
+    }
+
+    /// `Segment.byte(bytes)` — a byte-mode segment from raw bytes.
+    pub fn byte(bytes: Vec<u8>) -> Segment {
+        Segment {
+            segment: CoreSegment::Byte(bytes),
+        }
+    }
+
+    /// `Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
+    /// double-byte pairs.
+    pub fn kanji(bytes: Vec<u8>) -> Segment {
+        Segment {
+            segment: CoreSegment::Kanji(bytes),
+        }
+    }
+
+    /// `Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
+    /// double-byte pairs.
+    pub fn hanzi(bytes: Vec<u8>) -> Segment {
+        Segment {
+            segment: CoreSegment::Hanzi(bytes),
+        }
+    }
+
     /// Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
     /// `"hanzi"`.
     pub fn mode(&self) -> String {
         match &self.segment {
-            DecodedSegment::Numeric(_) => "numeric",
-            DecodedSegment::Alphanumeric(_) => "alphanumeric",
-            DecodedSegment::Byte(_) => "byte",
-            DecodedSegment::Kanji(_) => "kanji",
-            DecodedSegment::Hanzi(_) => "hanzi",
+            CoreSegment::Numeric(_) => "numeric",
+            CoreSegment::Alphanumeric(_) => "alphanumeric",
+            CoreSegment::Byte(_) => "byte",
+            CoreSegment::Kanji(_) => "kanji",
+            CoreSegment::Hanzi(_) => "hanzi",
         }
         .to_string()
     }
@@ -428,12 +558,22 @@ impl Segment {
     /// the raw data bytes (`Uint8Array`) for byte, kanji and hanzi segments.
     pub fn text(&self) -> JsValue {
         match &self.segment {
-            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
-                JsValue::from_str(text)
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => JsValue::from_str(text),
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                js_sys::Uint8Array::from(bytes.as_slice()).into()
             }
-            DecodedSegment::Byte(bytes)
-            | DecodedSegment::Kanji(bytes)
-            | DecodedSegment::Hanzi(bytes) => js_sys::Uint8Array::from(bytes.as_slice()).into(),
+        }
+    }
+
+    /// The segment content as a `Uint8Array` of the raw bytes, for every mode.
+    pub fn bytes(&self) -> Vec<u8> {
+        match &self.segment {
+            CoreSegment::Numeric(text) | CoreSegment::Alphanumeric(text) => {
+                text.as_bytes().to_vec()
+            }
+            CoreSegment::Byte(bytes) | CoreSegment::Kanji(bytes) | CoreSegment::Hanzi(bytes) => {
+                bytes.clone()
+            }
         }
     }
 }
@@ -479,8 +619,9 @@ impl Decoded {
     pub fn segments(&self) -> Vec<Segment> {
         self.segments
             .iter()
-            .cloned()
-            .map(|segment| Segment { segment })
+            .map(|segment| Segment {
+                segment: core_segment(segment),
+            })
             .collect()
     }
 
