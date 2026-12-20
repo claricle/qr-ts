@@ -1,9 +1,20 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const __wbg_decoded_free: (a: number, b: number) => void;
 export const __wbg_qrsymbol_free: (a: number, b: number) => void;
-export const make: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+export const __wbg_segment_free: (a: number, b: number) => void;
+export const __wbg_structuredappend_free: (a: number, b: number) => void;
+export const decoded_eci: (a: number) => number;
+export const decoded_fnc1: (a: number) => [number, number];
+export const decoded_segments: (a: number) => [number, number];
+export const decoded_structuredAppend: (a: number) => number;
+export const decoded_text: (a: number) => [number, number];
+export const make: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
 export const makeMicro: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+export const makeRmqr: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+export const makeStructured: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number, number];
+export const qrsymbol_decode: (a: number) => [number, number, number];
 export const qrsymbol_errorLevel: (a: number) => [number, number];
 export const qrsymbol_height: (a: number) => number;
 export const qrsymbol_isDark: (a: number, b: number, c: number) => number;
@@ -18,9 +29,15 @@ export const qrsymbol_svg: (a: number, b: number, c: number, d: number, e: numbe
 export const qrsymbol_toAscii: (a: number) => [number, number];
 export const qrsymbol_version: (a: number) => number;
 export const qrsymbol_width: (a: number) => number;
+export const segment_mode: (a: number) => [number, number];
+export const segment_text: (a: number) => any;
+export const structuredappend_index: (a: number) => number;
+export const structuredappend_parity: (a: number) => number;
+export const structuredappend_total: (a: number) => number;
 export const __wbindgen_externrefs: WebAssembly.Table;
+export const __wbindgen_free: (a: number, b: number, c: number) => void;
+export const __externref_drop_slice: (a: number, b: number) => void;
 export const __wbindgen_malloc: (a: number, b: number) => number;
 export const __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
-export const __wbindgen_free: (a: number, b: number, c: number) => void;
 export const __externref_table_dealloc: (a: number) => void;
 export const __wbindgen_start: () => void;

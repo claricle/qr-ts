@@ -1,7 +1,7 @@
 {
   "name": "@claricle/qr",
   "version": "0.1.0",
-  "description": "QR code (ISO/IEC 18004) encoder for TypeScript — wasm-bindgen bindings to qr-core",
+  "description": "QR code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder for TypeScript — wasm-bindgen bindings to qr-core",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

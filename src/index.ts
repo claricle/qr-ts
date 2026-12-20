@@ -1,10 +1,12 @@
 //! TypeScript wrapper around the qr-core wasm engine: QR Code
-//! (ISO/IEC 18004) encoding, matrix access, and SVG / PNG projections.
+//! (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access,
+//! and SVG / PNG projections.
 //!
 //! The wasm build lives in `vendor/qr-wasm/` (wasm-bindgen nodejs target,
 //! built from the pinned qr-core revision — see `BUILT_FROM`). This module
 //! loads it lazily and exposes the camelCase package API: `make`,
-//! `makeMicro`, and the `QrCode` matrix handle.
+//! `makeMicro`, `makeRmqr`, `makeStructured`, and the `QrCode` matrix
+//! handle (including `QrCode.decode()`).
 
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
@@ -14,6 +16,9 @@ import { fileURLToPath } from "node:url";
 /** Error-correction level: Low, Medium, Quartile or High. */
 export type ErrorCorrectionLevel = "L" | "M" | "Q" | "H";
 
+/** Error-correction level accepted by rMQR symbols. */
+export type RmqrErrorCorrectionLevel = "M" | "H";
+
 /** Symbol family of a generated matrix. */
 export type SymbolKind = "qr" | "micro-qr" | "rmqr";
 
@@ -22,6 +27,85 @@ export type ModuleShape = "square" | "rounded" | "dot";
 
 /** An RGBA colour: four channel values in 0..255. */
 export type Rgba = readonly [number, number, number, number];
+
+/** The 32 rMQR symbol size names (height × width in modules). */
+export type RmqrSizeName =
+  | "R7x43"
+  | "R7x59"
+  | "R7x77"
+  | "R7x99"
+  | "R7x139"
+  | "R9x43"
+  | "R9x59"
+  | "R9x77"
+  | "R9x99"
+  | "R9x139"
+  | "R11x27"
+  | "R11x43"
+  | "R11x59"
+  | "R11x77"
+  | "R11x99"
+  | "R11x139"
+  | "R13x27"
+  | "R13x43"
+  | "R13x59"
+  | "R13x77"
+  | "R13x99"
+  | "R13x139"
+  | "R15x43"
+  | "R15x59"
+  | "R15x77"
+  | "R15x99"
+  | "R15x139"
+  | "R17x43"
+  | "R17x59"
+  | "R17x77"
+  | "R17x99"
+  | "R17x139";
+
+/** Decoded segment mode. */
+export type SegmentMode = "numeric" | "alphanumeric" | "byte" | "kanji" | "hanzi";
+
+/** One decoded data segment. */
+export interface Segment {
+  /** Segment mode. */
+  readonly mode: SegmentMode;
+  /**
+   * Segment content: a string for numeric and alphanumeric segments, or
+   * the raw data bytes for byte, kanji and hanzi segments.
+   */
+  readonly text: string | Uint8Array;
+}
+
+/** The Structured Append header of a decoded symbol. */
+export interface StructuredAppend {
+  /** Zero-based position of this symbol in the sequence. */
+  readonly index: number;
+  /** Total number of symbols in the sequence. */
+  readonly total: number;
+  /** XOR parity of all bytes of the complete message. */
+  readonly parity: number;
+}
+
+/** The decoded payload of a symbol, returned by {@link QrCode.decode}. */
+export interface Decoded {
+  /** The transmitted text. */
+  readonly text: string;
+  /** The decoded data segments in stream order. */
+  readonly segments: readonly Segment[];
+  /** The last ECI assignment number encountered, if any. */
+  readonly eci: number | undefined;
+  /**
+   * `"first"` for FNC1 in first position, or the Application Indicator
+   * string for FNC1 in second position; `undefined` when there is no FNC1.
+   */
+  readonly fnc1: string | undefined;
+  /**
+   * The Structured Append header when this is a Structured Append symbol,
+   * else `undefined`.
+   */
+  readonly structuredAppend: StructuredAppend | undefined;
+}
 
 /** Options for {@link make}. */
 export interface MakeOptions {
@@ -33,7 +117,32 @@ export interface MakeOptions {
   mask?: number;
   /** ECI assignment number to signal the character set. */
   eci?: number;
+  /**
+   * FNC1 mode: `"first"` for FNC1 in first position, or a two-digit
+   * Application Indicator (`"00"`–`"99"`) / single ASCII letter for FNC1
+   * in second position.
+   */
+  fnc1?: string;
 }
+
+/** Options for {@link makeRmqr}. */
+export interface MakeRmqrOptions {
+  /** Error-correction level: `"M"` (default) or `"H"`. */
+  error?: RmqrErrorCorrectionLevel;
+  /**
+   * Fixed size: an rMQR size name such as `"R7x43"` (case-insensitive) or
+   * a `[height, width]` pair in modules; default: the smallest-area size
+   * that fits.
+   */
+  size?: RmqrSizeName | (string & {}) | readonly [number, number];
+  /** ECI assignment number to signal the character set. */
+  eci?: number;
+  /** FNC1 mode, as for {@link MakeOptions.fnc1}. */
+  fnc1?: string;
+}
+
+/** Options for {@link makeStructured}. */
+export type MakeStructuredOptions = MakeOptions;
 
 /** Options for {@link makeMicro}. */
 export interface MakeMicroOptions {
@@ -74,6 +183,28 @@ export interface PngOptions {
 // The vendored wasm glue is CommonJS and lives outside the compiled tree,
 // so resolve it against the package root at runtime. Loading is deferred
 // to the first `make` call: importing this module costs nothing.
+interface WasmSegment {
+  mode(): string;
+  text(): unknown;
+  free(): void;
+}
+
+interface WasmStructuredAppend {
+  index(): number;
+  total(): number;
+  parity(): number;
+  free(): void;
+}
+
+interface WasmDecoded {
+  text(): string;
+  segments(): WasmSegment[];
+  eci(): number | undefined;
+  fnc1(): string | undefined;
+  structuredAppend(): WasmStructuredAppend | undefined;
+  free(): void;
+}
+
 interface WasmQrSymbol {
   kind(): string;
   version(): number;
@@ -100,6 +231,7 @@ interface WasmQrSymbol {
     dark?: Uint8Array,
     light?: Uint8Array,
   ): Uint8Array;
+  decode(): WasmDecoded;
   free(): void;
 }
 
@@ -110,6 +242,7 @@ interface WasmModule {
     version?: number,
     mask?: number,
     eci?: number,
+    fnc1?: string,
   ): WasmQrSymbol;
   makeMicro(
     text: string,
@@ -117,6 +250,24 @@ interface WasmModule {
     version?: number,
     mask?: number,
   ): WasmQrSymbol;
+  makeRmqr(
+    text: string,
+    errorLevel?: string,
+    sizeName?: string,
+    sizeHeight?: number,
+    sizeWidth?: number,
+    eci?: number,
+    fnc1?: string,
+  ): WasmQrSymbol;
+  makeStructured(
+    text: string,
+    symbols: number,
+    errorLevel?: string,
+    version?: number,
+    mask?: number,
+    eci?: number,
+    fnc1?: string,
+  ): WasmQrSymbol[];
 }
 
 /** Walk up from this module to the package root (which holds package.json). */
@@ -152,9 +303,9 @@ function rgba(color: Rgba | undefined, name: string): Uint8Array | undefined {
 /**
  * A QR Code matrix: the encoded symbol plus its SVG and PNG projections.
  *
- * Build one with {@link make} or {@link makeMicro}. The module grid is the
- * raw matrix (row-major, `true` = dark); the quiet zone is metadata that
- * the projections apply.
+ * Build one with {@link make}, {@link makeMicro}, {@link makeRmqr} or
+ * {@link makeStructured}. The module grid is the raw matrix (row-major,
+ * `true` = dark); the quiet zone is metadata that the projections apply.
  */
 export class QrCode {
   private readonly inner: WasmQrSymbol;
@@ -172,7 +323,14 @@ export class QrCode {
    */
   static make(text: string, options: MakeOptions = {}): QrCode {
     return new QrCode(
-      wasm().make(text, options.error, options.version, options.mask, options.eci),
+      wasm().make(
+        text,
+        options.error,
+        options.version,
+        options.mask,
+        options.eci,
+        options.fnc1,
+      ),
     );
   }
 
@@ -189,12 +347,67 @@ export class QrCode {
     );
   }
 
-  /** Symbol family: `"qr"` for a QR Code, `"micro-qr"` for a Micro QR Code. */
+  /**
+   * Encode `text` as an rMQR symbol (same as the free {@link makeRmqr}
+   * function).
+   *
+   * @throws when the data does not fit, the size is unknown, or the
+   * error-correction level is not `"M"` / `"H"`.
+   */
+  static makeRmqr(text: string, options: MakeRmqrOptions = {}): QrCode {
+    let sizeName: string | undefined;
+    let sizeHeight: number | undefined;
+    let sizeWidth: number | undefined;
+    const size = options.size;
+    if (typeof size === "string") {
+      sizeName = size;
+    } else if (size !== undefined) {
+      [sizeHeight, sizeWidth] = size;
+    }
+    return new QrCode(
+      wasm().makeRmqr(
+        text,
+        options.error,
+        sizeName,
+        sizeHeight,
+        sizeWidth,
+        options.eci,
+        options.fnc1,
+      ),
+    );
+  }
+
+  /**
+   * Encode `text` as a Structured Append sequence of `symbols` QR Codes
+   * (same as the free {@link makeStructured} function).
+   *
+   * @throws when `symbols` is outside 1–16, the data does not fit, or an
+   * option is invalid.
+   */
+  static makeStructured(
+    text: string,
+    symbols: number,
+    options: MakeStructuredOptions = {},
+  ): QrCode[] {
+    return wasm()
+      .makeStructured(
+        text,
+        symbols,
+        options.error,
+        options.version,
+        options.mask,
+        options.eci,
+        options.fnc1,
+      )
+      .map((inner) => new QrCode(inner));
+  }
+
+  /** Symbol family: `"qr"`, `"micro-qr"` or `"rmqr"`. */
   get kind(): SymbolKind {
     return this.inner.kind() as SymbolKind;
   }
 
-  /** Symbol version (1–40 for QR Code; 1–4 for Micro QR M1–M4). */
+  /** Symbol version (1–40 for QR Code; 1–4 for Micro QR; indicator 0–31 for rMQR). */
   get version(): number {
     return this.inner.version();
   }
@@ -274,6 +487,49 @@ export class QrCode {
     );
   }
 
+  /**
+   * Decode this symbol back to its payload.
+   *
+   * Returns a plain {@link Decoded} object: the transmitted text, the
+   * decoded segments, the ECI assignment number and FNC1 mode (if any),
+   * and the Structured Append header (if any). The returned object owns
+   * no wasm memory.
+   */
+  decode(): Decoded {
+    const decoded = this.inner.decode();
+    try {
+      const segments = decoded.segments().map((segment): Segment => {
+        try {
+          return {
+            mode: segment.mode() as SegmentMode,
+            text: segment.text() as string | Uint8Array,
+          };
+        } finally {
+          segment.free();
+        }
+      });
+      const header = decoded.structuredAppend();
+      let structuredAppend: StructuredAppend | undefined;
+      if (header !== undefined) {
+        structuredAppend = {
+          index: header.index(),
+          total: header.total(),
+          parity: header.parity(),
+        };
+        header.free();
+      }
+      return {
+        text: decoded.text(),
+        segments,
+        eci: decoded.eci(),
+        fnc1: decoded.fnc1(),
+        structuredAppend,
+      };
+    } finally {
+      decoded.free();
+    }
+  }
+
   /** Release the wasm memory backing this matrix. */
   free(): void {
     this.inner.free();
@@ -298,4 +554,30 @@ export function make(text: string, options: MakeOptions = {}): QrCode {
  */
 export function makeMicro(text: string, options: MakeMicroOptions = {}): QrCode {
   return QrCode.makeMicro(text, options);
+}
+
+/**
+ * Encode `text` as an rMQR symbol (ISO/IEC 23941).
+ *
+ * @throws when the data does not fit, the size is unknown, or the
+ * error-correction level is not `"M"` / `"H"`.
+ */
+export function makeRmqr(text: string, options: MakeRmqrOptions = {}): QrCode {
+  return QrCode.makeRmqr(text, options);
+}
+
+/**
+ * Encode `text` as a Structured Append sequence of `symbols` QR Codes
+ * (1–16): the text is split evenly across the symbols and each carries
+ * its Structured Append header.
+ *
+ * @throws when `symbols` is outside 1–16, the data does not fit, or an
+ * option is invalid.
+ */
+export function makeStructured(
+  text: string,
+  symbols: number,
+  options: MakeStructuredOptions = {},
+): QrCode[] {
+  return QrCode.makeStructured(text, symbols, options);
 }

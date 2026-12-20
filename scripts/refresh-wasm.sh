@@ -8,7 +8,7 @@
 set -eu
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-QR_RS_REV="27784a0aa984eccf21725efa6f771bc40721c857"
+QR_RS_REV="ff8e524fcb946d0781a2973e6f53c26eeb4babde"
 
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$HERE"

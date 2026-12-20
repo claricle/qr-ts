@@ -1,13 +1,15 @@
-//! wasm-bindgen bindings for `qr-core`: QR Code (ISO/IEC 18004) encoding,
-//! matrix access, and SVG / PNG projections for JavaScript and TypeScript.
+//! wasm-bindgen bindings for `qr-core`: QR Code (ISO/IEC 18004, ISO/IEC 23941)
+//! encoding, decoding, matrix access, and SVG / PNG projections for
+//! JavaScript and TypeScript.
 //!
 //! The public TypeScript entry point is the wrapper in `src/index.ts`; this
 //! crate is the raw wasm surface it loads.
 
 use js_sys::Array;
 use qr_core::{
-    encode_micro_with, encode_with, to_png, to_svg, EcLevel, EncodeOptions, Error, MicroOptions,
-    ModuleShape, PngOptions, QrMatrix, SvgOptions, SymbolKind,
+    decode, encode_micro_with, encode_rmqr_with, encode_structured, encode_with, to_png, to_svg,
+    ApplicationIndicator, DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions,
+    ModuleShape, PngOptions, QrMatrix, RmqrOptions, RmqrSize, SvgOptions, SymbolKind,
 };
 use wasm_bindgen::prelude::*;
 
@@ -33,6 +35,59 @@ fn parse_shape(shape: Option<String>) -> Result<ModuleShape, JsError> {
         Some(other) => Err(JsError::new(&format!(
             "unknown module shape {other:?} (expected square, rounded or dot)"
         ))),
+    }
+}
+
+fn parse_fnc1(fnc1: Option<String>) -> Result<Option<Fnc1>, JsError> {
+    let Some(text) = fnc1 else {
+        return Ok(None);
+    };
+    if text == "first" {
+        return Ok(Some(Fnc1::FirstPosition));
+    }
+    if text.len() == 2 && text.bytes().all(|b| b.is_ascii_digit()) {
+        let digits: u8 = text
+            .parse()
+            .map_err(|_| JsError::new(&format!("invalid fnc1 application indicator {text:?}")))?;
+        return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Digits(
+            digits,
+        ))));
+    }
+    let mut chars = text.chars();
+    if let (Some(c), None) = (chars.next(), chars.next()) {
+        if c.is_ascii_alphabetic() {
+            return Ok(Some(Fnc1::SecondPosition(ApplicationIndicator::Letter(c))));
+        }
+    }
+    Err(JsError::new(&format!(
+        "fnc1 must be 'first', a two-digit application indicator (00-99) or a single letter, got {text:?}"
+    )))
+}
+
+fn parse_rmqr_size(
+    size_name: Option<String>,
+    size_height: Option<u32>,
+    size_width: Option<u32>,
+) -> Result<Option<RmqrSize>, JsError> {
+    if let Some(name) = size_name {
+        return RmqrSize::all()
+            .find(|size| size.name().eq_ignore_ascii_case(&name))
+            .map(Some)
+            .ok_or_else(|| JsError::new(&format!("unknown rMQR size {name:?}")));
+    }
+    match (size_height, size_width) {
+        (None, None) => Ok(None),
+        (Some(height), Some(width)) => {
+            let (Ok(height), Ok(width)) = (u8::try_from(height), u8::try_from(width)) else {
+                return Err(JsError::new(&format!("unknown rMQR size {height}x{width}")));
+            };
+            RmqrSize::from_dimensions(height, width)
+                .map(Some)
+                .ok_or_else(|| JsError::new(&format!("unknown rMQR size R{height}x{width}")))
+        }
+        _ => Err(JsError::new(
+            "size must be an rMQR size name or a [height, width] pair",
+        )),
     }
 }
 
@@ -65,9 +120,12 @@ pub struct QrSymbol {
 /// Encode `text` as a QR Code symbol.
 ///
 /// `error_level` is `"L"`, `"M"`, `"Q"` or `"H"` (default `"M"`); `version`
-/// (1–40), `mask` (0–7) and `eci` are optional — when omitted, the encoder
-/// picks the smallest version that fits, the lowest-penalty mask, and the
-/// automatic numeric / alphanumeric / byte mode.
+/// (1–40), `mask` (0–7), `eci` and `fnc1` are optional — when omitted, the
+/// encoder picks the smallest version that fits, the lowest-penalty mask,
+/// and the automatic numeric / alphanumeric / byte mode. `fnc1` is
+/// `"first"` for FNC1 in first position, or a two-digit Application
+/// Indicator (`"00"`–`"99"`) / single ASCII letter for FNC1 in second
+/// position.
 #[wasm_bindgen(js_name = "make")]
 pub fn make(
     text: &str,
@@ -75,12 +133,14 @@ pub fn make(
     version: Option<u8>,
     mask: Option<u8>,
     eci: Option<u32>,
+    fnc1: Option<String>,
 ) -> Result<QrSymbol, JsError> {
     let options = EncodeOptions {
         ec_level: parse_ec_level(error_level)?.unwrap_or(EcLevel::M),
         version,
         mask,
         eci,
+        fnc1: parse_fnc1(fnc1)?,
     };
     encode_with(text, &options)
         .map(|inner| QrSymbol { inner })
@@ -106,6 +166,67 @@ pub fn make_micro(
     };
     encode_micro_with(text, &options)
         .map(|inner| QrSymbol { inner })
+        .map_err(|error| js_error(&error))
+}
+
+/// Encode `text` as an rMQR symbol (ISO/IEC 23941).
+///
+/// `error_level` is `"M"` (default) or `"H"`. The size is given either as a
+/// name (`size_name`, e.g. `"R7x43"`) or as `size_height`/`size_width` in
+/// modules; when omitted the smallest-area size that fits is chosen.
+/// `eci` and `fnc1` work as for [`make`].
+#[wasm_bindgen(js_name = "makeRmqr")]
+pub fn make_rmqr(
+    text: &str,
+    error_level: Option<String>,
+    size_name: Option<String>,
+    size_height: Option<u32>,
+    size_width: Option<u32>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+) -> Result<QrSymbol, JsError> {
+    let options = RmqrOptions {
+        ec_level: parse_ec_level(error_level)?.unwrap_or(EcLevel::M),
+        size: parse_rmqr_size(size_name, size_height, size_width)?,
+        eci,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    encode_rmqr_with(text, &options)
+        .map(|inner| QrSymbol { inner })
+        .map_err(|error| js_error(&error))
+}
+
+/// Encode `text` as a Structured Append sequence of `symbols` QR Codes.
+///
+/// `symbols` is the number of symbols in the sequence (1–16); the text is
+/// split evenly across them and each symbol carries its Structured Append
+/// header. The remaining options are as for [`make`].
+#[wasm_bindgen(js_name = "makeStructured")]
+pub fn make_structured(
+    text: &str,
+    symbols: u32,
+    error_level: Option<String>,
+    version: Option<u8>,
+    mask: Option<u8>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+) -> Result<Vec<QrSymbol>, JsError> {
+    let symbols = u8::try_from(symbols)
+        .map_err(|_| JsError::new(&format!("invalid structured append symbol count {symbols}")))?;
+    let options = EncodeOptions {
+        ec_level: parse_ec_level(error_level)?.unwrap_or(EcLevel::M),
+        version,
+        mask,
+        eci,
+        fnc1: parse_fnc1(fnc1)?,
+    };
+    encode_structured(text, symbols, &options)
+        .map(|matrices| {
+            matrices
+                .into_iter()
+                .map(|inner| QrSymbol { inner })
+                .collect()
+        })
         .map_err(|error| js_error(&error))
 }
 
@@ -240,5 +361,145 @@ impl QrSymbol {
             options.light = light;
         }
         Ok(to_png(&self.inner, &options))
+    }
+
+    /// Decode this symbol back to its payload.
+    ///
+    /// Returns a [`Decoded`] with the transmitted text, the decoded data
+    /// segments, the ECI assignment number and FNC1 mode (if any), and the
+    /// Structured Append header (if any).
+    pub fn decode(&self) -> Result<Decoded, JsError> {
+        decode(&self.inner)
+            .map(Decoded::from_decoded)
+            .map_err(|error| JsError::new(&error.to_string()))
+    }
+}
+
+/// The Structured Append header of a decoded symbol.
+#[wasm_bindgen]
+#[derive(Clone)]
+pub struct StructuredAppend {
+    index: u8,
+    total: u8,
+    parity: u8,
+}
+
+#[wasm_bindgen]
+impl StructuredAppend {
+    /// Zero-based position of this symbol in the sequence.
+    pub fn index(&self) -> u8 {
+        self.index
+    }
+
+    /// Total number of symbols in the sequence.
+    pub fn total(&self) -> u8 {
+        self.total
+    }
+
+    /// XOR parity of all bytes of the complete message.
+    pub fn parity(&self) -> u8 {
+        self.parity
+    }
+}
+
+/// One decoded data segment.
+#[wasm_bindgen]
+#[derive(Clone)]
+pub struct Segment {
+    segment: DecodedSegment,
+}
+
+#[wasm_bindgen]
+impl Segment {
+    /// Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
+    /// `"hanzi"`.
+    pub fn mode(&self) -> String {
+        match &self.segment {
+            DecodedSegment::Numeric(_) => "numeric",
+            DecodedSegment::Alphanumeric(_) => "alphanumeric",
+            DecodedSegment::Byte(_) => "byte",
+            DecodedSegment::Kanji(_) => "kanji",
+            DecodedSegment::Hanzi(_) => "hanzi",
+        }
+        .to_string()
+    }
+
+    /// Segment content: a string for numeric and alphanumeric segments, or
+    /// the raw data bytes (`Uint8Array`) for byte, kanji and hanzi segments.
+    pub fn text(&self) -> JsValue {
+        match &self.segment {
+            DecodedSegment::Numeric(text) | DecodedSegment::Alphanumeric(text) => {
+                JsValue::from_str(text)
+            }
+            DecodedSegment::Byte(bytes)
+            | DecodedSegment::Kanji(bytes)
+            | DecodedSegment::Hanzi(bytes) => js_sys::Uint8Array::from(bytes.as_slice()).into(),
+        }
+    }
+}
+
+/// The decoded payload of a symbol, returned by [`QrSymbol::decode`].
+#[wasm_bindgen]
+pub struct Decoded {
+    text: String,
+    segments: Vec<DecodedSegment>,
+    eci: Option<u32>,
+    fnc1: Option<String>,
+    structured_append: Option<StructuredAppend>,
+}
+
+impl Decoded {
+    fn from_decoded(decoded: qr_core::Decoded) -> Self {
+        let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
+            Fnc1::FirstPosition => "first".to_string(),
+            Fnc1::SecondPosition(indicator) => indicator.to_string(),
+        });
+        Self {
+            text: decoded.text,
+            segments: decoded.segments,
+            eci: decoded.eci,
+            fnc1,
+            structured_append: decoded.structured_append.map(|header| StructuredAppend {
+                index: header.index,
+                total: header.total,
+                parity: header.parity,
+            }),
+        }
+    }
+}
+
+#[wasm_bindgen]
+impl Decoded {
+    /// The transmitted text.
+    pub fn text(&self) -> String {
+        self.text.clone()
+    }
+
+    /// The decoded data segments in stream order.
+    pub fn segments(&self) -> Vec<Segment> {
+        self.segments
+            .iter()
+            .cloned()
+            .map(|segment| Segment { segment })
+            .collect()
+    }
+
+    /// The last ECI assignment number encountered, if any.
+    pub fn eci(&self) -> Option<u32> {
+        self.eci
+    }
+
+    /// `"first"` for FNC1 in first position, or the Application Indicator
+    /// string for FNC1 in second position; `undefined` when the symbol has
+    /// no FNC1.
+    pub fn fnc1(&self) -> Option<String> {
+        self.fnc1.clone()
+    }
+
+    /// The Structured Append header when this is a Structured Append symbol,
+    /// else `undefined`.
+    #[wasm_bindgen(js_name = "structuredAppend")]
+    pub fn structured_append(&self) -> Option<StructuredAppend> {
+        self.structured_append.clone()
     }
 }
