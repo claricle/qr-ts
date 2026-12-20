@@ -1,6 +1,88 @@
 /* @ts-self-types="./qr.d.ts" */
 
 /**
+ * The decoded payload of a symbol, returned by [`QrSymbol::decode`].
+ */
+class Decoded {
+    static __wrap(ptr) {
+        const obj = Object.create(Decoded.prototype);
+        obj.__wbg_ptr = ptr;
+        DecodedFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        DecodedFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_decoded_free(ptr, 0);
+    }
+    /**
+     * The last ECI assignment number encountered, if any.
+     * @returns {number | undefined}
+     */
+    eci() {
+        const ret = wasm.decoded_eci(this.__wbg_ptr);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
+    }
+    /**
+     * `"first"` for FNC1 in first position, or the Application Indicator
+     * string for FNC1 in second position; `undefined` when the symbol has
+     * no FNC1.
+     * @returns {string | undefined}
+     */
+    fnc1() {
+        const ret = wasm.decoded_fnc1(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
+     * The decoded data segments in stream order.
+     * @returns {Segment[]}
+     */
+    segments() {
+        const ret = wasm.decoded_segments(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * The Structured Append header when this is a Structured Append symbol,
+     * else `undefined`.
+     * @returns {StructuredAppend | undefined}
+     */
+    structuredAppend() {
+        const ret = wasm.decoded_structuredAppend(this.__wbg_ptr);
+        return ret === 0 ? undefined : StructuredAppend.__wrap(ret);
+    }
+    /**
+     * The transmitted text.
+     * @returns {string}
+     */
+    text() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.decoded_text(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) Decoded.prototype[Symbol.dispose] = Decoded.prototype.free;
+exports.Decoded = Decoded;
+
+/**
  * A QR Code matrix returned by [`make`] or [`makeMicro`].
  *
  * The grid is the raw module matrix (row-major, `true` = dark); the quiet
@@ -22,6 +104,21 @@ class QrSymbol {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_qrsymbol_free(ptr, 0);
+    }
+    /**
+     * Decode this symbol back to its payload.
+     *
+     * Returns a [`Decoded`] with the transmitted text, the decoded data
+     * segments, the ECI assignment number and FNC1 mode (if any), and the
+     * Structured Append header (if any).
+     * @returns {Decoded}
+     */
+    decode() {
+        const ret = wasm.qrsymbol_decode(this.__wbg_ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return Decoded.__wrap(ret[0]);
     }
     /**
      * Error-correction level (`"L"`, `"M"`, `"Q"`, `"H"`), or `undefined`
@@ -236,35 +333,140 @@ if (Symbol.dispose) QrSymbol.prototype[Symbol.dispose] = QrSymbol.prototype.free
 exports.QrSymbol = QrSymbol;
 
 /**
+ * One decoded data segment.
+ */
+class Segment {
+    static __wrap(ptr) {
+        const obj = Object.create(Segment.prototype);
+        obj.__wbg_ptr = ptr;
+        SegmentFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        SegmentFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_segment_free(ptr, 0);
+    }
+    /**
+     * Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
+     * `"hanzi"`.
+     * @returns {string}
+     */
+    mode() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.segment_mode(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Segment content: a string for numeric and alphanumeric segments, or
+     * the raw data bytes (`Uint8Array`) for byte, kanji and hanzi segments.
+     * @returns {any}
+     */
+    text() {
+        const ret = wasm.segment_text(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) Segment.prototype[Symbol.dispose] = Segment.prototype.free;
+exports.Segment = Segment;
+
+/**
+ * The Structured Append header of a decoded symbol.
+ */
+class StructuredAppend {
+    static __wrap(ptr) {
+        const obj = Object.create(StructuredAppend.prototype);
+        obj.__wbg_ptr = ptr;
+        StructuredAppendFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        StructuredAppendFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_structuredappend_free(ptr, 0);
+    }
+    /**
+     * Zero-based position of this symbol in the sequence.
+     * @returns {number}
+     */
+    index() {
+        const ret = wasm.structuredappend_index(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * XOR parity of all bytes of the complete message.
+     * @returns {number}
+     */
+    parity() {
+        const ret = wasm.structuredappend_parity(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Total number of symbols in the sequence.
+     * @returns {number}
+     */
+    total() {
+        const ret = wasm.structuredappend_total(this.__wbg_ptr);
+        return ret;
+    }
+}
+if (Symbol.dispose) StructuredAppend.prototype[Symbol.dispose] = StructuredAppend.prototype.free;
+exports.StructuredAppend = StructuredAppend;
+
+/**
  * Encode `text` as a QR Code symbol.
  *
  * `error_level` is `"L"`, `"M"`, `"Q"` or `"H"` (default `"M"`); `version`
- * (1–40), `mask` (0–7) and `eci` are optional — when omitted, the encoder
- * picks the smallest version that fits, the lowest-penalty mask, and the
- * automatic numeric / alphanumeric / byte mode.
+ * (1–40), `mask` (0–7), `eci` and `fnc1` are optional — when omitted, the
+ * encoder picks the smallest version that fits, the lowest-penalty mask,
+ * and the automatic numeric / alphanumeric / byte mode. `fnc1` is
+ * `"first"` for FNC1 in first position, or a two-digit Application
+ * Indicator (`"00"`–`"99"`) / single ASCII letter for FNC1 in second
+ * position.
  * @param {string} text
  * @param {string | null} [error_level]
  * @param {number | null} [version]
  * @param {number | null} [mask]
  * @param {number | null} [eci]
+ * @param {string | null} [fnc1]
  * @returns {QrSymbol}
  */
-function make(text, error_level, version, mask, eci) {
-    const val3 = +(isLikeNone(version) ? 0xFFFFFF : version);
-    const val4 = +(isLikeNone(mask) ? 0xFFFFFF : mask);
-    const val5 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
-    let ptr0, len0, ptr1, len1;
+function make(text, error_level, version, mask, eci, fnc1) {
+    const val4 = +(isLikeNone(version) ? 0xFFFFFF : version);
+    const val5 = +(isLikeNone(mask) ? 0xFFFFFF : mask);
+    const val6 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
+    let ptr0, len0, ptr1, len1, ptr2, len2;
     try {
         ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len0 = WASM_VECTOR_LEN;
         ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(fnc1) ? 0 : passStringToWasm0(fnc1, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
     } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
         if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
         if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
         throw e;
     }
-    const ret = wasm.make(ptr0, len0, ptr1, len1, val3, val4, val5);
+    const ret = wasm.make(ptr0, len0, ptr1, len1, val4, val5, val6, ptr2, len2);
     if (ret[2]) {
         throw takeFromExternrefTable0(ret[1]);
     }
@@ -305,6 +507,95 @@ function makeMicro(text, error_level, version, mask) {
     return QrSymbol.__wrap(ret[0]);
 }
 exports.makeMicro = makeMicro;
+
+/**
+ * Encode `text` as an rMQR symbol (ISO/IEC 23941).
+ *
+ * `error_level` is `"M"` (default) or `"H"`. The size is given either as a
+ * name (`size_name`, e.g. `"R7x43"`) or as `size_height`/`size_width` in
+ * modules; when omitted the smallest-area size that fits is chosen.
+ * `eci` and `fnc1` work as for [`make`].
+ * @param {string} text
+ * @param {string | null} [error_level]
+ * @param {string | null} [size_name]
+ * @param {number | null} [size_height]
+ * @param {number | null} [size_width]
+ * @param {number | null} [eci]
+ * @param {string | null} [fnc1]
+ * @returns {QrSymbol}
+ */
+function makeRmqr(text, error_level, size_name, size_height, size_width, eci, fnc1) {
+    const val5 = +(isLikeNone(size_height) ? Number.MAX_SAFE_INTEGER : (size_height) >>> 0);
+    const val6 = +(isLikeNone(size_width) ? Number.MAX_SAFE_INTEGER : (size_width) >>> 0);
+    const val7 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(size_name) ? 0 : passStringToWasm0(size_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = isLikeNone(fnc1) ? 0 : passStringToWasm0(fnc1, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.makeRmqr(ptr0, len0, ptr1, len1, ptr2, len2, val5, val6, val7, ptr3, len3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return QrSymbol.__wrap(ret[0]);
+}
+exports.makeRmqr = makeRmqr;
+
+/**
+ * Encode `text` as a Structured Append sequence of `symbols` QR Codes.
+ *
+ * `symbols` is the number of symbols in the sequence (1–16); the text is
+ * split evenly across them and each symbol carries its Structured Append
+ * header. The remaining options are as for [`make`].
+ * @param {string} text
+ * @param {number} symbols
+ * @param {string | null} [error_level]
+ * @param {number | null} [version]
+ * @param {number | null} [mask]
+ * @param {number | null} [eci]
+ * @param {string | null} [fnc1]
+ * @returns {QrSymbol[]}
+ */
+function makeStructured(text, symbols, error_level, version, mask, eci, fnc1) {
+    const val4 = +symbols;
+    const val5 = +(isLikeNone(version) ? 0xFFFFFF : version);
+    const val6 = +(isLikeNone(mask) ? 0xFFFFFF : mask);
+    const val7 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(fnc1) ? 0 : passStringToWasm0(fnc1, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.makeStructured(ptr0, len0, val4, ptr1, len1, val5, val6, val7, ptr2, len2);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v8 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+    wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+    return v8;
+}
+exports.makeStructured = makeStructured;
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -315,12 +606,29 @@ function __wbg_get_imports() {
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
+        __wbg_new_from_slice_b8daf545a41c6aa0: function(arg0, arg1) {
+            const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
+            return ret;
+        },
         __wbg_new_with_length_a3dc62dea6e2e158: function(arg0) {
             const ret = new Array(arg0 >>> 0);
             return ret;
         },
+        __wbg_qrsymbol_new: function(arg0) {
+            const ret = QrSymbol.__wrap(arg0);
+            return ret;
+        },
+        __wbg_segment_new: function(arg0) {
+            const ret = Segment.__wrap(arg0);
+            return ret;
+        },
         __wbg_set_d2d33b52458e984a: function(arg0, arg1, arg2) {
             arg0[arg1 >>> 0] = arg2;
+        },
+        __wbindgen_generic_0000000000000001: function(arg0, arg1) {
+            // Cast intrinsic for `Ref(String) -> Externref`.
+            const ret = getStringFromWasm0(arg0, arg1);
+            return ret;
         },
         __wbindgen_init_externref_table: function() {
             const table = wasm.__wbindgen_externrefs;
@@ -337,13 +645,41 @@ function __wbg_get_imports() {
     };
 }
 
+const DecodedFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_decoded_free(ptr, 1));
 const QrSymbolFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_qrsymbol_free(ptr, 1));
+const SegmentFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_segment_free(ptr, 1));
+const StructuredAppendFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_structuredappend_free(ptr, 1));
+
+function getArrayJsValueFromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    const mem = getDataViewMemory0();
+    const result = [];
+    for (let i = ptr; i < ptr + 4 * len; i += 4) {
+        result.push(wasm.__wbindgen_externrefs.get(mem.getUint32(i, true)));
+    }
+    wasm.__externref_drop_slice(ptr, len);
+    return result;
+}
 
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedDataViewMemory0 = null;
+function getDataViewMemory0() {
+    if (cachedDataViewMemory0 === null || cachedDataViewMemory0.buffer.detached === true || (cachedDataViewMemory0.buffer.detached === undefined && cachedDataViewMemory0.buffer !== wasm.memory.buffer)) {
+        cachedDataViewMemory0 = new DataView(wasm.memory.buffer);
+    }
+    return cachedDataViewMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {

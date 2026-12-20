@@ -2,6 +2,38 @@
 /* eslint-disable */
 
 /**
+ * The decoded payload of a symbol, returned by [`QrSymbol::decode`].
+ */
+export class Decoded {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The last ECI assignment number encountered, if any.
+     */
+    eci(): number | undefined;
+    /**
+     * `"first"` for FNC1 in first position, or the Application Indicator
+     * string for FNC1 in second position; `undefined` when the symbol has
+     * no FNC1.
+     */
+    fnc1(): string | undefined;
+    /**
+     * The decoded data segments in stream order.
+     */
+    segments(): Segment[];
+    /**
+     * The Structured Append header when this is a Structured Append symbol,
+     * else `undefined`.
+     */
+    structuredAppend(): StructuredAppend | undefined;
+    /**
+     * The transmitted text.
+     */
+    text(): string;
+}
+
+/**
  * A QR Code matrix returned by [`make`] or [`makeMicro`].
  *
  * The grid is the raw module matrix (row-major, `true` = dark); the quiet
@@ -11,6 +43,14 @@ export class QrSymbol {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * Decode this symbol back to its payload.
+     *
+     * Returns a [`Decoded`] with the transmitted text, the decoded data
+     * segments, the ECI assignment number and FNC1 mode (if any), and the
+     * Structured Append header (if any).
+     */
+    decode(): Decoded;
     /**
      * Error-correction level (`"L"`, `"M"`, `"Q"`, `"H"`), or `undefined`
      * for Micro QR M1, which has none.
@@ -82,14 +122,57 @@ export class QrSymbol {
 }
 
 /**
+ * One decoded data segment.
+ */
+export class Segment {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
+     * `"hanzi"`.
+     */
+    mode(): string;
+    /**
+     * Segment content: a string for numeric and alphanumeric segments, or
+     * the raw data bytes (`Uint8Array`) for byte, kanji and hanzi segments.
+     */
+    text(): any;
+}
+
+/**
+ * The Structured Append header of a decoded symbol.
+ */
+export class StructuredAppend {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Zero-based position of this symbol in the sequence.
+     */
+    index(): number;
+    /**
+     * XOR parity of all bytes of the complete message.
+     */
+    parity(): number;
+    /**
+     * Total number of symbols in the sequence.
+     */
+    total(): number;
+}
+
+/**
  * Encode `text` as a QR Code symbol.
  *
  * `error_level` is `"L"`, `"M"`, `"Q"` or `"H"` (default `"M"`); `version`
- * (1–40), `mask` (0–7) and `eci` are optional — when omitted, the encoder
- * picks the smallest version that fits, the lowest-penalty mask, and the
- * automatic numeric / alphanumeric / byte mode.
+ * (1–40), `mask` (0–7), `eci` and `fnc1` are optional — when omitted, the
+ * encoder picks the smallest version that fits, the lowest-penalty mask,
+ * and the automatic numeric / alphanumeric / byte mode. `fnc1` is
+ * `"first"` for FNC1 in first position, or a two-digit Application
+ * Indicator (`"00"`–`"99"`) / single ASCII letter for FNC1 in second
+ * position.
  */
-export function make(text: string, error_level?: string | null, version?: number | null, mask?: number | null, eci?: number | null): QrSymbol;
+export function make(text: string, error_level?: string | null, version?: number | null, mask?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol;
 
 /**
  * Encode `text` as a Micro QR Code symbol (M1–M4).
@@ -99,3 +182,22 @@ export function make(text: string, error_level?: string | null, version?: number
  * omitted, the smallest version that fits and its best mask are chosen.
  */
 export function makeMicro(text: string, error_level?: string | null, version?: number | null, mask?: number | null): QrSymbol;
+
+/**
+ * Encode `text` as an rMQR symbol (ISO/IEC 23941).
+ *
+ * `error_level` is `"M"` (default) or `"H"`. The size is given either as a
+ * name (`size_name`, e.g. `"R7x43"`) or as `size_height`/`size_width` in
+ * modules; when omitted the smallest-area size that fits is chosen.
+ * `eci` and `fnc1` work as for [`make`].
+ */
+export function makeRmqr(text: string, error_level?: string | null, size_name?: string | null, size_height?: number | null, size_width?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol;
+
+/**
+ * Encode `text` as a Structured Append sequence of `symbols` QR Codes.
+ *
+ * `symbols` is the number of symbols in the sequence (1–16); the text is
+ * split evenly across them and each symbol carries its Structured Append
+ * header. The remaining options are as for [`make`].
+ */
+export function makeStructured(text: string, symbols: number, error_level?: string | null, version?: number | null, mask?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol[];
