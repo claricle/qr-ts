@@ -66,7 +66,7 @@ export type RmqrSizeName =
 /** Decoded segment mode. */
 export type SegmentMode = "numeric" | "alphanumeric" | "byte" | "kanji" | "hanzi";
 
-/** One decoded data segment. */
+/** One data segment: a decoded segment, or a typed input for the segment encoders. */
 export interface Segment {
   /** Segment mode. */
   readonly mode: SegmentMode;
@@ -76,6 +76,51 @@ export interface Segment {
    */
   readonly text: string | Uint8Array;
 }
+
+/** Byte content accepted by the binary-mode segment constructors. */
+export type SegmentBytes = string | Uint8Array | readonly number[];
+
+function segmentBytes(data: SegmentBytes, name: string): Uint8Array {
+  if (typeof data === "string") return new TextEncoder().encode(data);
+  if (data instanceof Uint8Array) return data;
+  const bytes = new Uint8Array(data.length);
+  for (let index = 0; index < data.length; index++) {
+    const value = data[index];
+    if (!Number.isInteger(value) || value < 0 || value > 255) {
+      throw new RangeError(`${name} must contain integers in 0..255`);
+    }
+    bytes[index] = value;
+  }
+  return bytes;
+}
+
+/**
+ * Typed segment constructors for {@link makeSegments},
+ * {@link makeMicroSegments} and {@link makeRmqrSegments}. Each returns a
+ * plain {@link Segment} value.
+ */
+export const Segment = {
+  /** A numeric-mode segment (characters 0-9). */
+  numeric(text: string): Segment {
+    return { mode: "numeric", text };
+  },
+  /** An alphanumeric-mode segment. */
+  alphanumeric(text: string): Segment {
+    return { mode: "alphanumeric", text };
+  },
+  /** A byte-mode segment from raw bytes (a string is encoded as UTF-8). */
+  byte(data: SegmentBytes): Segment {
+    return { mode: "byte", text: segmentBytes(data, "byte") };
+  },
+  /** A Kanji-mode segment carrying Shift JIS double-byte pairs. */
+  kanji(data: SegmentBytes): Segment {
+    return { mode: "kanji", text: segmentBytes(data, "kanji") };
+  },
+  /** A Hanzi-mode segment carrying GB 2312 double-byte pairs. */
+  hanzi(data: SegmentBytes): Segment {
+    return { mode: "hanzi", text: segmentBytes(data, "hanzi") };
+  },
+} as const;
 
 /** The Structured Append header of a decoded symbol. */
 export interface StructuredAppend {
@@ -186,7 +231,16 @@ export interface PngOptions {
 interface WasmSegment {
   mode(): string;
   text(): unknown;
+  bytes(): Uint8Array;
   free(): void;
+}
+
+interface WasmSegmentConstructors {
+  numeric(text: string): WasmSegment;
+  alphanumeric(text: string): WasmSegment;
+  byte(bytes: Uint8Array): WasmSegment;
+  kanji(bytes: Uint8Array): WasmSegment;
+  hanzi(bytes: Uint8Array): WasmSegment;
 }
 
 interface WasmStructuredAppend {
@@ -268,6 +322,30 @@ interface WasmModule {
     eci?: number,
     fnc1?: string,
   ): WasmQrSymbol[];
+  Segment: WasmSegmentConstructors;
+  makeSegments(
+    segments: WasmSegment[],
+    errorLevel?: string,
+    version?: number,
+    mask?: number,
+    eci?: number,
+    fnc1?: string,
+  ): WasmQrSymbol;
+  makeMicroSegments(
+    segments: WasmSegment[],
+    errorLevel?: string,
+    version?: number,
+    mask?: number,
+  ): WasmQrSymbol;
+  makeRmqrSegments(
+    segments: WasmSegment[],
+    errorLevel?: string,
+    sizeName?: string,
+    sizeHeight?: number,
+    sizeWidth?: number,
+    eci?: number,
+    fnc1?: string,
+  ): WasmQrSymbol;
 }
 
 /** Walk up from this module to the package root (which holds package.json). */
@@ -298,6 +376,40 @@ function rgba(color: Rgba | undefined, name: string): Uint8Array | undefined {
     throw new RangeError(`${name} must be four RGBA channel values in 0..255`);
   }
   return Uint8Array.from(color);
+}
+
+function textBytes(text: string | Uint8Array): Uint8Array {
+  return typeof text === "string" ? new TextEncoder().encode(text) : text;
+}
+
+function toWasmSegment(segment: Segment): WasmSegment {
+  if (segment === null || typeof segment !== "object") {
+    throw new TypeError("segments must be Segment values");
+  }
+  const api = wasm().Segment;
+  switch (segment.mode) {
+    case "numeric":
+      return api.numeric(segment.text as string);
+    case "alphanumeric":
+      return api.alphanumeric(segment.text as string);
+    case "byte":
+      return api.byte(textBytes(segment.text));
+    case "kanji":
+      return api.kanji(textBytes(segment.text));
+    case "hanzi":
+      return api.hanzi(textBytes(segment.text));
+    default: {
+      const mode: never = segment.mode;
+      throw new TypeError(`unknown segment mode ${String(mode)}`);
+    }
+  }
+}
+
+function withWasmSegments<T>(segments: readonly Segment[], run: (wasmSegments: WasmSegment[]) => T): T {
+  // Passing wasm Segment values to an exported function transfers their
+  // ownership to Rust (the glue destroys the JS handles), so the caller
+  // must not free them afterwards.
+  return run(segments.map(toWasmSegment));
 }
 
 /**
@@ -400,6 +512,80 @@ export class QrCode {
         options.fnc1,
       )
       .map((inner) => new QrCode(inner));
+  }
+
+  /**
+   * Encode an explicit list of {@link Segment} values as a QR Code symbol
+   * (same as the free {@link makeSegments} function).
+   *
+   * @throws when the data does not fit, an option is out of range, or a
+   * segment's content does not fit its mode.
+   */
+  static makeSegments(segments: readonly Segment[], options: MakeOptions = {}): QrCode {
+    return withWasmSegments(
+      segments,
+      (wasmSegments) =>
+        new QrCode(
+          wasm().makeSegments(
+            wasmSegments,
+            options.error,
+            options.version,
+            options.mask,
+            options.eci,
+            options.fnc1,
+          ),
+        ),
+    );
+  }
+
+  /**
+   * Encode an explicit list of {@link Segment} values as a Micro QR Code
+   * symbol (same as the free {@link makeMicroSegments} function).
+   */
+  static makeMicroSegments(segments: readonly Segment[], options: MakeMicroOptions = {}): QrCode {
+    return withWasmSegments(
+      segments,
+      (wasmSegments) =>
+        new QrCode(
+          wasm().makeMicroSegments(
+            wasmSegments,
+            options.error,
+            options.version,
+            options.mask,
+          ),
+        ),
+    );
+  }
+
+  /**
+   * Encode an explicit list of {@link Segment} values as an rMQR symbol
+   * (same as the free {@link makeRmqrSegments} function).
+   */
+  static makeRmqrSegments(segments: readonly Segment[], options: MakeRmqrOptions = {}): QrCode {
+    let sizeName: string | undefined;
+    let sizeHeight: number | undefined;
+    let sizeWidth: number | undefined;
+    const size = options.size;
+    if (typeof size === "string") {
+      sizeName = size;
+    } else if (size !== undefined) {
+      [sizeHeight, sizeWidth] = size;
+    }
+    return withWasmSegments(
+      segments,
+      (wasmSegments) =>
+        new QrCode(
+          wasm().makeRmqrSegments(
+            wasmSegments,
+            options.error,
+            sizeName,
+            sizeHeight,
+            sizeWidth,
+            options.eci,
+            options.fnc1,
+          ),
+        ),
+    );
   }
 
   /** Symbol family: `"qr"`, `"micro-qr"` or `"rmqr"`. */
@@ -580,4 +766,37 @@ export function makeStructured(
   options: MakeStructuredOptions = {},
 ): QrCode[] {
   return QrCode.makeStructured(text, symbols, options);
+}
+
+/**
+ * Encode an explicit list of {@link Segment} values as a QR Code symbol:
+ * each segment is encoded in its own mode, without automatic mode selection.
+ *
+ * @throws when the data does not fit, an option is out of range, or a
+ * segment's content does not fit its mode.
+ */
+export function makeSegments(segments: readonly Segment[], options: MakeOptions = {}): QrCode {
+  return QrCode.makeSegments(segments, options);
+}
+
+/**
+ * Encode an explicit list of {@link Segment} values as a Micro QR Code
+ * symbol (M1–M4).
+ */
+export function makeMicroSegments(
+  segments: readonly Segment[],
+  options: MakeMicroOptions = {},
+): QrCode {
+  return QrCode.makeMicroSegments(segments, options);
+}
+
+/**
+ * Encode an explicit list of {@link Segment} values as an rMQR symbol
+ * (ISO/IEC 23941).
+ */
+export function makeRmqrSegments(
+  segments: readonly Segment[],
+  options: MakeRmqrOptions = {},
+): QrCode {
+  return QrCode.makeRmqrSegments(segments, options);
 }

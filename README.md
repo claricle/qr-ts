@@ -99,6 +99,34 @@ through `QrCode.decode().structuredAppend`). Options are as for `make`.
 `QrCode.makeStructured(text, symbols, options?)` is the same as the free
 `makeStructured` function.
 
+### `makeSegments(segments, options?)`, `makeMicroSegments`, `makeRmqrSegments`
+
+Encode an explicit list of `Segment` values in the given modes, without
+automatic mode selection. Options are as for `make`, `makeMicro` and
+`makeRmqr` respectively.
+
+```ts
+const numeric = Segment.numeric("12345");            // digits 0-9
+const alphanumeric = Segment.alphanumeric("HELLO");  // alphanumeric alphabet
+const byte = Segment.byte("12345");                  // string | Uint8Array | number[]
+const kanji = Segment.kanji(new Uint8Array([0x93, 0x5f])); // Shift JIS pairs
+const hanzi = Segment.hanzi([0xb5, 0xe3]);           // GB 2312 pairs
+
+numeric.mode;  // "numeric"
+numeric.text;  // "12345"
+
+makeSegments([numeric, alphanumeric]).decode().text; // "12345HELLO"
+makeMicroSegments([Segment.numeric("12345")]);       // Micro QR
+makeRmqrSegments([alphanumeric], { size: "R7x43" }); // rMQR
+```
+
+A string passed to `Segment.byte`/`kanji`/`hanzi` is UTF-8 encoded; a
+`number[]` must contain integers in 0..255. Content is validated when
+encoding: a character outside the segment's mode or an odd-length
+Kanji/Hanzi byte pair throws an `Error`. `QrCode.makeSegments`,
+`QrCode.makeMicroSegments` and `QrCode.makeRmqrSegments` mirror the free
+functions.
+
 ### `QrCode.decode()`
 
 Decodes a QR Code, Micro QR Code or rMQR symbol back to a plain `Decoded`
@@ -116,7 +144,8 @@ decoded.segments;          // [{ mode: "alphanumeric", text: "HELLO WORLD" }]
 A `Segment` has a `mode` (`"numeric"`, `"alphanumeric"`, `"byte"`,
 `"kanji"` or `"hanzi"`) and `text`: a `string` for numeric and
 alphanumeric segments, or a `Uint8Array` of raw data bytes for byte,
-kanji and hanzi segments.
+kanji and hanzi segments. The same `Segment` shape is the input type of
+`makeSegments` / `makeMicroSegments` / `makeRmqrSegments`.
 
 ### `QrCode`
 

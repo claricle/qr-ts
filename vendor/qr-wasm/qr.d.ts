@@ -122,17 +122,45 @@ export class QrSymbol {
 }
 
 /**
- * One decoded data segment.
+ * A data segment: the typed input for [`make_segments`],
+ * [`make_micro_segments`] and [`make_rmqr_segments`], and the element type
+ * of [`Decoded::segments`].
  */
 export class Segment {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * `Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+     */
+    static alphanumeric(text: string): Segment;
+    /**
+     * `Segment.byte(bytes)` — a byte-mode segment from raw bytes.
+     */
+    static byte(bytes: Uint8Array | number[]): Segment;
+    /**
+     * The segment content as a `Uint8Array` of the raw bytes, for every mode.
+     */
+    bytes(): Uint8Array;
+    /**
+     * `Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
+     * double-byte pairs.
+     */
+    static hanzi(bytes: Uint8Array | number[]): Segment;
+    /**
+     * `Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
+     * double-byte pairs.
+     */
+    static kanji(bytes: Uint8Array | number[]): Segment;
+    /**
      * Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
      * `"hanzi"`.
      */
     mode(): string;
+    /**
+     * `Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+     */
+    static numeric(text: string): Segment;
     /**
      * Segment content: a string for numeric and alphanumeric segments, or
      * the raw data bytes (`Uint8Array`) for byte, kanji and hanzi segments.
@@ -184,6 +212,12 @@ export function make(text: string, error_level?: string | null, version?: number
 export function makeMicro(text: string, error_level?: string | null, version?: number | null, mask?: number | null): QrSymbol;
 
 /**
+ * Encode an explicit list of [`Segment`] objects as a Micro QR Code symbol
+ * (M1–M4). The options are as for [`make_micro`].
+ */
+export function makeMicroSegments(segments: Segment[], error_level?: string | null, version?: number | null, mask?: number | null): QrSymbol;
+
+/**
  * Encode `text` as an rMQR symbol (ISO/IEC 23941).
  *
  * `error_level` is `"M"` (default) or `"H"`. The size is given either as a
@@ -192,6 +226,21 @@ export function makeMicro(text: string, error_level?: string | null, version?: n
  * `eci` and `fnc1` work as for [`make`].
  */
 export function makeRmqr(text: string, error_level?: string | null, size_name?: string | null, size_height?: number | null, size_width?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol;
+
+/**
+ * Encode an explicit list of [`Segment`] objects as an rMQR symbol. The
+ * size is given as a name or as `size_height`/`size_width`, as for
+ * [`make_rmqr`]; the other options are as for [`make_rmqr`].
+ */
+export function makeRmqrSegments(segments: Segment[], error_level?: string | null, size_name?: string | null, size_height?: number | null, size_width?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol;
+
+/**
+ * Encode an explicit list of [`Segment`] objects as a QR Code symbol.
+ *
+ * No automatic mode selection takes place: each segment is encoded in its
+ * own mode. The options are as for [`make`].
+ */
+export function makeSegments(segments: Segment[], error_level?: string | null, version?: number | null, mask?: number | null, eci?: number | null, fnc1?: string | null): QrSymbol;
 
 /**
  * Encode `text` as a Structured Append sequence of `symbols` QR Codes.

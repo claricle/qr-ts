@@ -333,7 +333,9 @@ if (Symbol.dispose) QrSymbol.prototype[Symbol.dispose] = QrSymbol.prototype.free
 exports.QrSymbol = QrSymbol;
 
 /**
- * One decoded data segment.
+ * A data segment: the typed input for [`make_segments`],
+ * [`make_micro_segments`] and [`make_rmqr_segments`], and the element type
+ * of [`Decoded::segments`].
  */
 class Segment {
     static __wrap(ptr) {
@@ -341,6 +343,12 @@ class Segment {
         obj.__wbg_ptr = ptr;
         SegmentFinalization.register(obj, obj.__wbg_ptr, obj);
         return obj;
+    }
+    static __unwrap(jsValue) {
+        if (!(jsValue instanceof Segment)) {
+            return 0;
+        }
+        return jsValue.__destroy_into_raw();
     }
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -351,6 +359,62 @@ class Segment {
     free() {
         const ptr = this.__destroy_into_raw();
         wasm.__wbg_segment_free(ptr, 0);
+    }
+    /**
+     * `Segment.alphanumeric(text)` — an alphanumeric-mode segment.
+     * @param {string} text
+     * @returns {Segment}
+     */
+    static alphanumeric(text) {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segment_alphanumeric(ptr0, len0);
+        return Segment.__wrap(ret);
+    }
+    /**
+     * `Segment.byte(bytes)` — a byte-mode segment from raw bytes.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {Segment}
+     */
+    static byte(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segment_byte(ptr0, len0);
+        return Segment.__wrap(ret);
+    }
+    /**
+     * The segment content as a `Uint8Array` of the raw bytes, for every mode.
+     * @returns {Uint8Array}
+     */
+    bytes() {
+        const ret = wasm.segment_bytes(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
+     * `Segment.hanzi(bytes)` — a Hanzi-mode segment carrying GB 2312
+     * double-byte pairs.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {Segment}
+     */
+    static hanzi(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segment_hanzi(ptr0, len0);
+        return Segment.__wrap(ret);
+    }
+    /**
+     * `Segment.kanji(bytes)` — a Kanji-mode segment carrying Shift JIS
+     * double-byte pairs.
+     * @param {Uint8Array | number[]} bytes
+     * @returns {Segment}
+     */
+    static kanji(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segment_kanji(ptr0, len0);
+        return Segment.__wrap(ret);
     }
     /**
      * Segment mode: `"numeric"`, `"alphanumeric"`, `"byte"`, `"kanji"` or
@@ -368,6 +432,17 @@ class Segment {
         } finally {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * `Segment.numeric(text)` — a numeric-mode segment (characters 0-9).
+     * @param {string} text
+     * @returns {Segment}
+     */
+    static numeric(text) {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.segment_numeric(ptr0, len0);
+        return Segment.__wrap(ret);
     }
     /**
      * Segment content: a string for numeric and alphanumeric segments, or
@@ -509,6 +584,37 @@ function makeMicro(text, error_level, version, mask) {
 exports.makeMicro = makeMicro;
 
 /**
+ * Encode an explicit list of [`Segment`] objects as a Micro QR Code symbol
+ * (M1–M4). The options are as for [`make_micro`].
+ * @param {Segment[]} segments
+ * @param {string | null} [error_level]
+ * @param {number | null} [version]
+ * @param {number | null} [mask]
+ * @returns {QrSymbol}
+ */
+function makeMicroSegments(segments, error_level, version, mask) {
+    const val3 = +(isLikeNone(version) ? 0xFFFFFF : version);
+    const val4 = +(isLikeNone(mask) ? 0xFFFFFF : mask);
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passArrayJsValueToWasm0(segments, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__externref_drop_slice(ptr0, len0); wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.makeMicroSegments(ptr0, len0, ptr1, len1, val3, val4);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return QrSymbol.__wrap(ret[0]);
+}
+exports.makeMicroSegments = makeMicroSegments;
+
+/**
  * Encode `text` as an rMQR symbol (ISO/IEC 23941).
  *
  * `error_level` is `"M"` (default) or `"H"`. The size is given either as a
@@ -552,6 +658,87 @@ function makeRmqr(text, error_level, size_name, size_height, size_width, eci, fn
     return QrSymbol.__wrap(ret[0]);
 }
 exports.makeRmqr = makeRmqr;
+
+/**
+ * Encode an explicit list of [`Segment`] objects as an rMQR symbol. The
+ * size is given as a name or as `size_height`/`size_width`, as for
+ * [`make_rmqr`]; the other options are as for [`make_rmqr`].
+ * @param {Segment[]} segments
+ * @param {string | null} [error_level]
+ * @param {string | null} [size_name]
+ * @param {number | null} [size_height]
+ * @param {number | null} [size_width]
+ * @param {number | null} [eci]
+ * @param {string | null} [fnc1]
+ * @returns {QrSymbol}
+ */
+function makeRmqrSegments(segments, error_level, size_name, size_height, size_width, eci, fnc1) {
+    const val5 = +(isLikeNone(size_height) ? Number.MAX_SAFE_INTEGER : (size_height) >>> 0);
+    const val6 = +(isLikeNone(size_width) ? Number.MAX_SAFE_INTEGER : (size_width) >>> 0);
+    const val7 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
+    let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+    try {
+        ptr0 = passArrayJsValueToWasm0(segments, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(size_name) ? 0 : passStringToWasm0(size_name, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+        ptr3 = isLikeNone(fnc1) ? 0 : passStringToWasm0(fnc1, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len3 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__externref_drop_slice(ptr0, len0); wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.makeRmqrSegments(ptr0, len0, ptr1, len1, ptr2, len2, val5, val6, val7, ptr3, len3);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return QrSymbol.__wrap(ret[0]);
+}
+exports.makeRmqrSegments = makeRmqrSegments;
+
+/**
+ * Encode an explicit list of [`Segment`] objects as a QR Code symbol.
+ *
+ * No automatic mode selection takes place: each segment is encoded in its
+ * own mode. The options are as for [`make`].
+ * @param {Segment[]} segments
+ * @param {string | null} [error_level]
+ * @param {number | null} [version]
+ * @param {number | null} [mask]
+ * @param {number | null} [eci]
+ * @param {string | null} [fnc1]
+ * @returns {QrSymbol}
+ */
+function makeSegments(segments, error_level, version, mask, eci, fnc1) {
+    const val4 = +(isLikeNone(version) ? 0xFFFFFF : version);
+    const val5 = +(isLikeNone(mask) ? 0xFFFFFF : mask);
+    const val6 = +(isLikeNone(eci) ? Number.MAX_SAFE_INTEGER : (eci) >>> 0);
+    let ptr0, len0, ptr1, len1, ptr2, len2;
+    try {
+        ptr0 = passArrayJsValueToWasm0(segments, wasm.__wbindgen_malloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = isLikeNone(error_level) ? 0 : passStringToWasm0(error_level, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+        ptr2 = isLikeNone(fnc1) ? 0 : passStringToWasm0(fnc1, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len2 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__externref_drop_slice(ptr0, len0); wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+        throw e;
+    }
+    const ret = wasm.makeSegments(ptr0, len0, ptr1, len1, val4, val5, val6, ptr2, len2);
+    if (ret[2]) {
+        throw takeFromExternrefTable0(ret[1]);
+    }
+    return QrSymbol.__wrap(ret[0]);
+}
+exports.makeSegments = makeSegments;
 
 /**
  * Encode `text` as a Structured Append sequence of `symbols` QR Codes.
@@ -622,6 +809,10 @@ function __wbg_get_imports() {
             const ret = Segment.__wrap(arg0);
             return ret;
         },
+        __wbg_segment_unwrap: function(arg0) {
+            const ret = Segment.__unwrap(arg0);
+            return ret;
+        },
         __wbg_set_d2d33b52458e984a: function(arg0, arg1, arg2) {
             arg0[arg1 >>> 0] = arg2;
         },
@@ -657,6 +848,12 @@ const SegmentFinalization = (typeof FinalizationRegistry === 'undefined')
 const StructuredAppendFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_structuredappend_free(ptr, 1));
+
+function addToExternrefTable0(obj) {
+    const idx = wasm.__externref_table_alloc();
+    wasm.__wbindgen_externrefs.set(idx, obj);
+    return idx;
+}
 
 function getArrayJsValueFromWasm0(ptr, len) {
     ptr = ptr >>> 0;
@@ -703,6 +900,16 @@ function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
     WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayJsValueToWasm0(array, malloc) {
+    const ptr = malloc(array.length * 4, 4) >>> 0;
+    for (let i = 0; i < array.length; i++) {
+        const add = addToExternrefTable0(array[i]);
+        getDataViewMemory0().setUint32(ptr + 4 * i, add, true);
+    }
+    WASM_VECTOR_LEN = array.length;
     return ptr;
 }
 
