@@ -1,0 +1,68 @@
+name: Publish to npm
+
+# Trusted publishing: keyless OIDC. Requires the owner-side registration
+# on npmjs.com — package `@claricle/qr` → Settings → Trusted Publishing:
+#   Repository: claricle/qr-ts | Workflow: publish.yml (no environment)
+# (or, once the package exists: `npm install -g npm@latest && npm trust
+# github @claricle/qr --repo claricle/qr-ts --file publish.yml
+# --allow-publish`).
+#
+# The trusted publisher can only be registered once the package exists: the
+# first version is published locally (`npm publish --access public` from a
+# clean checkout of main); every later release uses this workflow.
+#
+# Owner-gated via workflow_dispatch. The version comes from package.json;
+# bump it in a PR before dispatching. A version already on npm is skipped.
+#
+# No registry-url and no npm token are configured: a configured token, even
+# an empty one in the .npmrc, makes npm skip the OIDC exchange.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # the OIDC token that replaces the npm token
+
+concurrency:
+  group: release-npm
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          # No registry-url and no token: the public registry is the
+          # default and the OIDC exchange supplies the credential.
+      - name: Set up npm trusted publishing
+        run: npm install --global npm@^11
+
+      - name: Install dependencies, build and test
+        run: |
+          npm ci
+          npm test
+
+      - name: Publish with provenance
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if npm view "@claricle/qr@$version" version >/dev/null 2>&1; then
+            echo "@claricle/qr@$version is already on npm — nothing to publish"
+          else
+            npm publish --access public --provenance
+          fi
+
+      # The CLI prints only ENEEDAUTH when the registry refuses the exchange;
+      # its debug log carries the registry's reason (an unregistered publisher,
+      # a missing token request, a name already taken).
+      - name: Keep npm's debug log when the upload fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-publish-debug-log
+          path: ~/.npm/_logs
+          if-no-files-found: ignore
