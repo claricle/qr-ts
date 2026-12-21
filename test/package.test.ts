@@ -35,13 +35,13 @@ describe("package", () => {
     assert.ok(existsSync(join(root, pkg.types)));
   });
 
-  it("vendors the wasm build from the qr-core revision pinned in Cargo.toml", () => {
+  it("vendors the wasm build from the claricle-qr version in Cargo.toml", () => {
     const vendor = join(root, "vendor", "qr-wasm");
     for (const file of ["qr.cjs", "qr_bg.wasm", "qr.d.ts", "qr_bg.wasm.d.ts"]) {
       assert.ok(existsSync(join(vendor, file)), `missing vendor/qr-wasm/${file}`);
     }
-    const pinned = /qr-core\s*=\s*\{[^}]*rev\s*=\s*"([0-9a-f]{40})"/.exec(cargo)?.[1];
-    assert.ok(pinned, "Cargo.toml must pin qr-core to a full git rev");
+    const pinned = /^claricle-qr\s*=\s*"([^"]+)"/m.exec(cargo)?.[1];
+    assert.ok(pinned, "Cargo.toml must depend on a claricle-qr crate version");
     const builtFrom = readFileSync(join(vendor, "BUILT_FROM"), "utf8").trim().split("\n");
     assert.equal(builtFrom[0], pinned);
   });

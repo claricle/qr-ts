@@ -33,7 +33,7 @@ jobs:
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
       - run: cargo fmt --all -- --check
       - run: cargo clippy --target wasm32-unknown-unknown -- -D warnings
-      - name: Rebuild the vendored wasm from the pinned qr-core
+      - name: Rebuild the vendored wasm from the claricle-qr crate
         run: bash scripts/refresh-wasm.sh
       - run: npm install
       - run: npm test
