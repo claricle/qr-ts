@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Rebuild the vendored wasm from the claricle-qr crate version in
+# Rebuild the vendored wasm from the eikomatrix-qr crate version in
 # Cargo.toml and update BUILT_FROM. Requires wasm-pack (--target nodejs)
 # and rustup's wasm32 target.
 #
-# The claricle-qr dependency in Cargo.toml is a crates.io version; the
+# The eikomatrix-qr dependency in Cargo.toml is a crates.io version; the
 # version recorded in BUILT_FROM is read from that line.
 set -eu
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-QR_VERSION="$(sed -n 's/^claricle-qr = "\([^"]*\)"/\1/p' "$HERE/Cargo.toml" | head -1)"
+QR_VERSION="$(sed -n 's/^eikomatrix-qr = "\([^"]*\)"/\1/p' "$HERE/Cargo.toml" | head -1)"
 if [ -z "$QR_VERSION" ]; then
-  echo "claricle-qr version not found in Cargo.toml" >&2
+  echo "eikomatrix-qr version not found in Cargo.toml" >&2
   exit 1
 fi
 
@@ -28,7 +28,7 @@ cp LICENSE vendor/qr-wasm/LICENSE
 
 {
   echo "$QR_VERSION"
-  echo "built with: wasm-pack build --release --target=nodejs (claricle-qr $QR_VERSION from crates.io)"
+  echo "built with: wasm-pack build --release --target=nodejs (eikomatrix-qr $QR_VERSION from crates.io)"
 } > vendor/qr-wasm/BUILT_FROM
 
-echo "vendored wasm built from claricle-qr $QR_VERSION"
+echo "vendored wasm built from eikomatrix-qr $QR_VERSION"

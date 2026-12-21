@@ -1,11 +1,11 @@
-//! wasm-bindgen bindings for `claricle-qr`: QR Code (ISO/IEC 18004, ISO/IEC 23941)
+//! wasm-bindgen bindings for `eikomatrix-qr`: QR Code (ISO/IEC 18004, ISO/IEC 23941)
 //! encoding, decoding, matrix access, and SVG / PNG projections for
 //! JavaScript and TypeScript.
 //!
 //! The public TypeScript entry point is the wrapper in `src/index.ts`; this
 //! crate is the raw wasm surface it loads.
 
-use claricle_qr::{
+use eikomatrix_qr::{
     decode, encode_micro_segments, encode_micro_with, encode_rmqr_segments, encode_rmqr_with,
     encode_segments, encode_structured, encode_with, to_png, to_svg, ApplicationIndicator,
     DecodedSegment, EcLevel, EncodeOptions, Error, Fnc1, MicroOptions, ModuleShape, PngOptions,
@@ -589,7 +589,7 @@ pub struct Decoded {
 }
 
 impl Decoded {
-    fn from_decoded(decoded: claricle_qr::Decoded) -> Self {
+    fn from_decoded(decoded: eikomatrix_qr::Decoded) -> Self {
         let fnc1 = decoded.fnc1.map(|fnc1| match fnc1 {
             Fnc1::FirstPosition => "first".to_string(),
             Fnc1::SecondPosition(indicator) => indicator.to_string(),
