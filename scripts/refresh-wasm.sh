@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Rebuild the vendored wasm from the pinned qr-rs revision and update
-# BUILT_FROM. Requires wasm-pack (--target nodejs) and rustup's wasm32
-# target.
+# Rebuild the vendored wasm from the claricle-qr crate version in
+# Cargo.toml and update BUILT_FROM. Requires wasm-pack (--target nodejs)
+# and rustup's wasm32 target.
 #
-# The qr-core git dependency in Cargo.toml is pinned to the rev recorded
-# in BUILT_FROM; update both together when moving to a new qr-rs main.
+# The claricle-qr dependency in Cargo.toml is a crates.io version; the
+# version recorded in BUILT_FROM is read from that line.
 set -eu
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-QR_RS_REV="ff8e524fcb946d0781a2973e6f53c26eeb4babde"
+QR_VERSION="$(sed -n 's/^claricle-qr = "\([^"]*\)"/\1/p' "$HERE/Cargo.toml" | head -1)"
+if [ -z "$QR_VERSION" ]; then
+  echo "claricle-qr version not found in Cargo.toml" >&2
+  exit 1
+fi
 
 export PATH="$HOME/.cargo/bin:$PATH"
 cd "$HERE"
@@ -23,8 +27,8 @@ rm -f vendor/qr-wasm/qr.js
 cp LICENSE vendor/qr-wasm/LICENSE
 
 {
-  echo "$QR_RS_REV"
-  echo "built with: wasm-pack build --release --target=nodejs (qr-core git rev $QR_RS_REV)"
+  echo "$QR_VERSION"
+  echo "built with: wasm-pack build --release --target=nodejs (claricle-qr $QR_VERSION from crates.io)"
 } > vendor/qr-wasm/BUILT_FROM
 
-echo "vendored wasm built from qr-rs $QR_RS_REV"
+echo "vendored wasm built from claricle-qr $QR_VERSION"

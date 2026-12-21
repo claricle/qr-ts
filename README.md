@@ -1,6 +1,6 @@
 # @claricle/qr
 
-TypeScript bindings for [qr-core](https://github.com/claricle/qr-rs) — the
+TypeScript bindings for [claricle-qr](https://github.com/claricle/qr-rs) — the
 Claricle QR Code (ISO/IEC 18004, ISO/IEC 23941) model, encoder and
 decoder — via [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen).
 
@@ -186,7 +186,7 @@ kanji and hanzi segments. The same `Segment` shape is the input type of
 | `dark`   | RGBA tuple, each channel 0–255 | `[0, 0, 0, 255]`            |
 | `light`  | RGBA tuple, each channel 0–255 | `[255, 255, 255, 255]`      |
 
-Encoding failures throw an `Error` carrying the qr-core message (for
+Encoding failures throw an `Error` carrying the claricle-qr message (for
 example `invalid version 0` or `data does not fit into the symbol`).
 
 ## Development
@@ -197,7 +197,7 @@ example `invalid version 0` or `data does not fit into the symbol`).
 Layout:
 
 * `src/lib.rs` — wasm-bindgen crate (`qr-wasm`, `cdylib` + `rlib`) exposing
-  the qr-core API as the raw wasm surface.
+  the claricle-qr API as the raw wasm surface.
 * `src/index.ts` — the TypeScript wrapper (`QrCode`, `make`, `makeMicro`,
   `makeRmqr`, `makeStructured`) that loads `vendor/qr-wasm/qr.cjs` lazily.
 * `vendor/qr-wasm/` — the committed wasm build (`qr.cjs`, `qr_bg.wasm`,
@@ -205,16 +205,14 @@ Layout:
 * `test/` — `node:test` suites: encoding vectors, SVG/PNG projections,
   decoding, rMQR, Structured Append, package metadata.
 
-`qr-core` is not yet published on crates.io, so `Cargo.toml` pins it as a
-git dependency to a fixed `claricle/qr-rs` revision.
-`vendor/qr-wasm/BUILT_FROM` records the revision the committed wasm was
-built from; `npm run refresh-wasm` rebuilds it (needs `wasm-pack` and the
-`wasm32-unknown-unknown` target):
+`claricle-qr` is a crates.io dependency in `Cargo.toml`.
+`vendor/qr-wasm/BUILT_FROM` records the crate version the committed wasm
+was built from; `npm run refresh-wasm` rebuilds it (needs `wasm-pack` and
+the `wasm32-unknown-unknown` target):
 
     npm run refresh-wasm
 
-Move the `rev` in `Cargo.toml` and `QR_RS_REV` in
-`scripts/refresh-wasm.sh` together with the rebuild.
+Bump the `claricle-qr` version in `Cargo.toml` together with the rebuild.
 
 ## License
 

@@ -1,2 +1,2 @@
-ff8e524fcb946d0781a2973e6f53c26eeb4babde
-built with: wasm-pack build --release --target=nodejs (qr-core git rev ff8e524fcb946d0781a2973e6f53c26eeb4babde)
+0.1.0
+built with: wasm-pack build --release --target=nodejs (claricle-qr 0.1.0 from crates.io)
