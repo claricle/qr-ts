@@ -4,7 +4,7 @@ import { inflateSync } from "node:zlib";
 import { make, makeMicro, QrCode } from "../src/index.js";
 import type { ErrorCorrectionLevel, ModuleShape, Rgba } from "../src/index.js";
 
-// claricle-qr reference dump:
+// eikomatrix-qr reference dump:
 //   qr_dump --ec M --mask 0 "HELLO WORLD"
 // (ASCII: `#` dark, `.` light, one line per module row.)
 const HELLO_WORLD_MASK0 = [
@@ -120,7 +120,7 @@ describe("make", () => {
     qr.free();
   });
 
-  it("forced mask 0 matches the claricle-qr reference dump (HELLO WORLD, EC M)", () => {
+  it("forced mask 0 matches the eikomatrix-qr reference dump (HELLO WORLD, EC M)", () => {
     const qr = make("HELLO WORLD", { error: "M", mask: 0 });
     assert.equal(qr.mask, 0);
     assert.equal(qr.toAscii(), HELLO_WORLD_MASK0);

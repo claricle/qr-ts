@@ -1,2 +1,2 @@
 0.1.0
-built with: wasm-pack build --release --target=nodejs (claricle-qr 0.1.0 from crates.io)
+built with: wasm-pack build --release --target=nodejs (eikomatrix-qr 0.1.0 from crates.io)

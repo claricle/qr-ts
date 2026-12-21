@@ -1,7 +1,7 @@
 {
-  "name": "@claricle/qr",
+  "name": "@eikomatrix/qr",
   "version": "0.1.0",
-  "description": "QR code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder for TypeScript — wasm-bindgen bindings to claricle-qr",
+  "description": "QR code (ISO/IEC 18004, ISO/IEC 23941) encoder and decoder for TypeScript — wasm-bindgen bindings to eikomatrix-qr",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -27,7 +27,7 @@
   "license": "BSD-2-Clause",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/claricle/qr-ts.git"
+    "url": "git+https://github.com/eikomatrix/eikomatrix-qr-ts.git"
   },
   "keywords": [
     "qr",

@@ -1,9 +1,9 @@
-//! TypeScript wrapper around the claricle-qr wasm engine: QR Code
+//! TypeScript wrapper around the eikomatrix-qr wasm engine: QR Code
 //! (ISO/IEC 18004, ISO/IEC 23941) encoding and decoding, matrix access,
 //! and SVG / PNG projections.
 //!
 //! The wasm build lives in `vendor/qr-wasm/` (wasm-bindgen nodejs target,
-//! built from the claricle-qr crate version — see `BUILT_FROM`). This module
+//! built from the eikomatrix-qr crate version — see `BUILT_FROM`). This module
 //! loads it lazily and exposes the camelCase package API: `make`,
 //! `makeMicro`, `makeRmqr`, `makeStructured`, and the `QrCode` matrix
 //! handle (including `QrCode.decode()`).

@@ -1,22 +1,22 @@
-# @claricle/qr
+# @eikomatrix/qr
 
-TypeScript bindings for [claricle-qr](https://github.com/claricle/qr-rs) — the
+TypeScript bindings for [eikomatrix-qr](https://github.com/eikomatrix/eikomatrix-qr) — the
 Claricle QR Code (ISO/IEC 18004, ISO/IEC 23941) model, encoder and
 decoder — via [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen).
 
-This repository is the sibling of `claricle/qr-rs` and mirrors the
+This repository is the sibling of `eikomatrix/eikomatrix-qr` and mirrors the
 [parsanol-ts](https://github.com/parsanol/parsanol-ts) layout: a vendored
 wasm build (`vendor/qr-wasm/`), a TypeScript wrapper (`src/index.ts`),
 `node:test` tests, and npm packaging.
 
 ## Install
 
-    npm install @claricle/qr
+    npm install @eikomatrix/qr
 
 ## Usage
 
 ```ts
-import { make, makeMicro, makeRmqr, makeStructured } from "@claricle/qr";
+import { make, makeMicro, makeRmqr, makeStructured } from "@eikomatrix/qr";
 
 const qr = make("HELLO WORLD");
 qr.version;      // 1
@@ -186,7 +186,7 @@ kanji and hanzi segments. The same `Segment` shape is the input type of
 | `dark`   | RGBA tuple, each channel 0–255 | `[0, 0, 0, 255]`            |
 | `light`  | RGBA tuple, each channel 0–255 | `[255, 255, 255, 255]`      |
 
-Encoding failures throw an `Error` carrying the claricle-qr message (for
+Encoding failures throw an `Error` carrying the eikomatrix-qr message (for
 example `invalid version 0` or `data does not fit into the symbol`).
 
 ## Development
@@ -197,7 +197,7 @@ example `invalid version 0` or `data does not fit into the symbol`).
 Layout:
 
 * `src/lib.rs` — wasm-bindgen crate (`qr-wasm`, `cdylib` + `rlib`) exposing
-  the claricle-qr API as the raw wasm surface.
+  the eikomatrix-qr API as the raw wasm surface.
 * `src/index.ts` — the TypeScript wrapper (`QrCode`, `make`, `makeMicro`,
   `makeRmqr`, `makeStructured`) that loads `vendor/qr-wasm/qr.cjs` lazily.
 * `vendor/qr-wasm/` — the committed wasm build (`qr.cjs`, `qr_bg.wasm`,
@@ -205,14 +205,14 @@ Layout:
 * `test/` — `node:test` suites: encoding vectors, SVG/PNG projections,
   decoding, rMQR, Structured Append, package metadata.
 
-`claricle-qr` is a crates.io dependency in `Cargo.toml`.
+`eikomatrix-qr` is a crates.io dependency in `Cargo.toml`.
 `vendor/qr-wasm/BUILT_FROM` records the crate version the committed wasm
 was built from; `npm run refresh-wasm` rebuilds it (needs `wasm-pack` and
 the `wasm32-unknown-unknown` target):
 
     npm run refresh-wasm
 
-Bump the `claricle-qr` version in `Cargo.toml` together with the rebuild.
+Bump the `eikomatrix-qr` version in `Cargo.toml` together with the rebuild.
 
 ## License
 

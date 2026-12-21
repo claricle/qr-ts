@@ -1,10 +1,10 @@
 name: Publish to npm
 
 # Trusted publishing: keyless OIDC. Requires the owner-side registration
-# on npmjs.com — package `@claricle/qr` → Settings → Trusted Publishing:
-#   Repository: claricle/qr-ts | Workflow: publish.yml (no environment)
+# on npmjs.com — package `@eikomatrix/qr` → Settings → Trusted Publishing:
+#   Repository: eikomatrix/eikomatrix-qr-ts | Workflow: publish.yml (no environment)
 # (or, once the package exists: `npm install -g npm@latest && npm trust
-# github @claricle/qr --repo claricle/qr-ts --file publish.yml
+# github @eikomatrix/qr --repo eikomatrix/eikomatrix-qr-ts --file publish.yml
 # --allow-publish`).
 #
 # The trusted publisher can only be registered once the package exists: the
@@ -50,8 +50,8 @@ jobs:
       - name: Publish with provenance
         run: |
           version=$(node -p "require('./package.json').version")
-          if npm view "@claricle/qr@$version" version >/dev/null 2>&1; then
-            echo "@claricle/qr@$version is already on npm — nothing to publish"
+          if npm view "@eikomatrix/qr@$version" version >/dev/null 2>&1; then
+            echo "@eikomatrix/qr@$version is already on npm — nothing to publish"
           else
             npm publish --access public --provenance
           fi

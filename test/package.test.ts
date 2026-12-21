@@ -18,7 +18,7 @@ const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
 
 describe("package", () => {
   it("declares the npm entry points and ships the wasm vendor tree", () => {
-    assert.equal(pkg.name, "@claricle/qr");
+    assert.equal(pkg.name, "@eikomatrix/qr");
     assert.equal(pkg.version, "0.1.0");
     assert.equal(pkg.license, "BSD-2-Clause");
     assert.equal(pkg.main, "dist/index.js");
@@ -35,13 +35,13 @@ describe("package", () => {
     assert.ok(existsSync(join(root, pkg.types)));
   });
 
-  it("vendors the wasm build from the claricle-qr version in Cargo.toml", () => {
+  it("vendors the wasm build from the eikomatrix-qr version in Cargo.toml", () => {
     const vendor = join(root, "vendor", "qr-wasm");
     for (const file of ["qr.cjs", "qr_bg.wasm", "qr.d.ts", "qr_bg.wasm.d.ts"]) {
       assert.ok(existsSync(join(vendor, file)), `missing vendor/qr-wasm/${file}`);
     }
-    const pinned = /^claricle-qr\s*=\s*"([^"]+)"/m.exec(cargo)?.[1];
-    assert.ok(pinned, "Cargo.toml must depend on a claricle-qr crate version");
+    const pinned = /^eikomatrix-qr\s*=\s*"([^"]+)"/m.exec(cargo)?.[1];
+    assert.ok(pinned, "Cargo.toml must depend on a eikomatrix-qr crate version");
     const builtFrom = readFileSync(join(vendor, "BUILT_FROM"), "utf8").trim().split("\n");
     assert.equal(builtFrom[0], pinned);
   });
