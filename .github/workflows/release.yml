@@ -1,10 +1,10 @@
-name: Publish to npm
+name: release.yml
 
 # Trusted publishing: keyless OIDC. Requires the owner-side registration
 # on npmjs.com — package `@eikomatrix/qr` → Settings → Trusted Publishing:
-#   Repository: eikomatrix/eikomatrix-qr-ts | Workflow: publish.yml (no environment)
+#   Repository: eikomatrix/eikomatrix-qr-ts | Workflow: release.yml (no environment)
 # (or, once the package exists: `npm install -g npm@latest && npm trust
-# github @eikomatrix/qr --repo eikomatrix/eikomatrix-qr-ts --file publish.yml
+# github @eikomatrix/qr --repo eikomatrix/eikomatrix-qr-ts --file release.yml
 # --allow-publish`).
 #
 # The trusted publisher can only be registered once the package exists: the
